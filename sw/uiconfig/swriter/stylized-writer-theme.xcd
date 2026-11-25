@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+-->
+<oor:data xmlns:oor="http://openoffice.org/2001/registry">
+  <dependency file="main"/>
+  <dependency file="writer"/>
+  <oor:component-data oor:package="org.openoffice.Office" oor:name="Common">
+    <node oor:name="Appearance">
+      <prop oor:name="LibreOfficeTheme"><value>1</value></prop>
+      <prop oor:name="ApplicationAppearance"><value>1</value></prop>
+    </node>
+    <node oor:name="Misc">
+      <prop oor:name="NotebookbarColorTransparency"><value>248</value></prop>
+      <prop oor:name="SymbolStyle"><value>breeze_svg</value></prop>
+    </node>
+  </oor:component-data>
+  <oor:component-data oor:package="org.openoffice.Office" oor:name="UI">
+    <node oor:name="ColorScheme">
+      <prop oor:name="CurrentColorScheme"><value>Stylized Paper</value></prop>
+      <node oor:name="ColorSchemes">
+        <node oor:name="Stylized Paper" oor:op="replace">
+          <node oor:name="DocColor"><prop oor:name="Color"><value>16777215</value></prop></node>
+          <node oor:name="DocBoundaries"><prop oor:name="Color"><value>13359059</value></prop></node>
+          <node oor:name="AppBackground"><prop oor:name="Color"><value>15200236</value></prop></node>
+          <node oor:name="FontColor"><prop oor:name="Color"><value>2373170</value></prop></node>
+          <node oor:name="WindowColor"><prop oor:name="Color"><value>16777215</value></prop></node>
+          <node oor:name="WindowTextColor"><prop oor:name="Color"><value>2373170</value></prop></node>
+          <node oor:name="BaseColor"><prop oor:name="Color"><value>15922932</value></prop></node>
+          <node oor:name="ButtonColor"><prop oor:name="Color"><value>16120311</value></prop></node>
+          <node oor:name="ButtonTextColor"><prop oor:name="Color"><value>2373170</value></prop></node>
+          <node oor:name="AccentColor"><prop oor:name="Color"><value>3306598</value></prop></node>
+          <node oor:name="DisabledColor"><prop oor:name="Color"><value>14082781</value></prop></node>
+          <node oor:name="DisabledTextColor"><prop oor:name="Color"><value>7439228</value></prop></node>
+          <node oor:name="ShadowColor"><prop oor:name="Color"><value>11584442</value></prop></node>
+          <node oor:name="SeparatorColor"><prop oor:name="Color"><value>14411232</value></prop></node>
+          <node oor:name="FaceColor"><prop oor:name="Color"><value>15857395</value></prop></node>
+          <node oor:name="ActiveColor"><prop oor:name="Color"><value>14675175</value></prop></node>
+          <node oor:name="ActiveTextColor"><prop oor:name="Color"><value>2373170</value></prop></node>
+          <node oor:name="ActiveBorderColor"><prop oor:name="Color"><value>13097168</value></prop></node>
+          <node oor:name="FieldColor"><prop oor:name="Color"><value>15922932</value></prop></node>
+          <node oor:name="MenuBarColor"><prop oor:name="Color"><value>15857395</value></prop></node>
+          <node oor:name="MenuBarTextColor"><prop oor:name="Color"><value>2373170</value></prop></node>
+          <node oor:name="MenuBarHighlightColor"><prop oor:name="Color"><value>14478565</value></prop></node>
+          <node oor:name="MenuBarHighlightTextColor"><prop oor:name="Color"><value>2377791</value></prop></node>
+          <node oor:name="MenuColor"><prop oor:name="Color"><value>16777215</value></prop></node>
+          <node oor:name="MenuTextColor"><prop oor:name="Color"><value>2373170</value></prop></node>
+          <node oor:name="MenuHighlightColor"><prop oor:name="Color"><value>14478565</value></prop></node>
+          <node oor:name="MenuHighlightTextColor"><prop oor:name="Color"><value>2377791</value></prop></node>
+          <node oor:name="MenuBorderColor"><prop oor:name="Color"><value>13754328</value></prop></node>
+          <node oor:name="InactiveColor"><prop oor:name="Color"><value>15660016</value></prop></node>
+          <node oor:name="InactiveTextColor"><prop oor:name="Color"><value>5400929</value></prop></node>
+          <node oor:name="InactiveBorderColor"><prop oor:name="Color"><value>14016731</value></prop></node>
+        </node>
+      </node>
+    </node>
+  </oor:component-data>
+  <oor:component-data oor:package="org.openoffice.Office" oor:name="Writer">
+    <node oor:name="Content">
+      <node oor:name="Display">
+        <prop oor:name="TextBoundaries"><value>false</value></prop>
+      </node>
+    </node>
+    <node oor:name="Layout">
+      <node oor:name="Window">
+        <prop oor:name="ShowRulers"><value>false</value></prop>
+      </node>
+    </node>
+  </oor:component-data>
+</oor:data>

@@ -53,11 +53,24 @@ try {
         New-Item -ItemType File -Path $ready -Force | Out-Null
     }
 
-    $sourceRibbon = Join-Path $source 'sw\uiconfig\swriter\ui\notebookbar.ui'
-    if ((Get-FileHash -LiteralPath $sourceRibbon).Hash -ne (Get-FileHash -LiteralPath $ribbon).Hash) {
-        $pendingRibbon = "$ribbon.new"
-        Copy-Item -LiteralPath $sourceRibbon -Destination $pendingRibbon
-        [IO.File]::Replace($pendingRibbon, $ribbon, [NullString]::Value)
+    $writerResources = Join-Path $source 'sw\uiconfig\swriter'
+    $theme = Join-Path $registry 'stylized-writer-theme.xcd'
+    $resources = @{
+        $ribbon = Join-Path $writerResources 'ui\notebookbar.ui'
+        $theme = Join-Path $writerResources 'stylized-writer-theme.xcd'
+    }
+    foreach ($target in $resources.Keys) {
+        $resource = $resources[$target]
+        if (Test-Path -LiteralPath $target) {
+            if ((Get-FileHash -LiteralPath $resource).Hash -eq (Get-FileHash -LiteralPath $target).Hash) {
+                continue
+            }
+            $pending = "$target.new"
+            Copy-Item -LiteralPath $resource -Destination $pending
+            [IO.File]::Replace($pending, $target, [NullString]::Value)
+        } else {
+            Copy-Item -LiteralPath $resource -Destination $target
+        }
     }
 
     $modePath = Join-Path $source 'officecfg\registry\data\org\openoffice\Office\UI\ToolbarMode.xcu'
