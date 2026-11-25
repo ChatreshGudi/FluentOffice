@@ -11,6 +11,7 @@ $runtime = Join-Path $cache 'runtime'
 $writer = Join-Path $runtime 'program\swriter.exe'
 $registry = Join-Path $runtime 'share\registry'
 $ribbon = Join-Path $runtime 'share\config\soffice.cfg\modules\swriter\ui\notebookbar.ui'
+$shortcuts = Join-Path $runtime 'share\config\soffice.cfg\modules\swriter\toolbar\notebookbarshortcuts.xml'
 $packageName = 'LibreOffice_26.8.3_Win_x86-64.msi'
 $packageHash = '0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94'
 $package = Join-Path $cache $packageName
@@ -57,6 +58,7 @@ try {
     $theme = Join-Path $registry 'stylized-writer-theme.xcd'
     $resources = @{
         $ribbon = Join-Path $writerResources 'ui\notebookbar.ui'
+        $shortcuts = Join-Path $writerResources 'toolbar\notebookbarshortcuts.xml'
         $theme = Join-Path $writerResources 'stylized-writer-theme.xcd'
     }
     foreach ($target in $resources.Keys) {
@@ -109,11 +111,22 @@ try {
             Move-Item -LiteralPath $pendingConfig -Destination $previewConfig
         }
     }
+
+    # Writer shares a process for each profile. Give each preview revision its own
+    # profile so an open preview cannot intercept a launch with newer resources.
+    $hashes = Get-FileHash -LiteralPath $ribbon, $shortcuts, $theme, $previewConfig
+    $revisionBytes = [Text.Encoding]::ASCII.GetBytes($hashes.Hash -join ' ')
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+        $revision = [BitConverter]::ToString($sha256.ComputeHash($revisionBytes), 0, 12).Replace('-', '').ToLowerInvariant()
+    } finally {
+        $sha256.Dispose()
+    }
 } finally {
     $setupLock.Dispose()
 }
 
 if (!$PrepareOnly) {
-    $profile = [Uri]::new((Join-Path $cache 'profile')).AbsoluteUri
+    $profile = [Uri]::new((Join-Path $cache "profile-$revision")).AbsoluteUri
     Start-Process -FilePath $writer -ArgumentList "-env:UserInstallation=$profile", '--nologo'
 }

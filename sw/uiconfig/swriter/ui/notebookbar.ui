@@ -2413,11 +2413,43 @@
             <property name="margin-start">5</property>
             <property name="margin-end">5</property>
             <child>
-              <object class="GtkBox" id="WriterUtilitySpacer">
+              <object class="GtkBox" id="WriterDocumentActions">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="hexpand">True</property>
                 <property name="width-request">288</property>
+                <child>
+                  <object class="sfxlo-NotebookbarToolBox" id="WriterDocumentActionsBar">
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="toolbar-style">icons</property>
+                    <property name="show-arrow">False</property>
+                    <property name="icon_size">1</property>
+                    <child>
+                      <object class="GtkToolButton" id="WriterHeaderSave">
+                        <property name="visible">True</property>
+                        <property name="action-name">.uno:Save</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkMenuToolButton" id="WriterHeaderUndo">
+                        <property name="visible">True</property>
+                        <property name="action-name">.uno:Undo</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkMenuToolButton" id="WriterHeaderRedo">
+                        <property name="visible">True</property>
+                        <property name="action-name">.uno:Redo</property>
+                      </object>
+                    </child>
+                  </object>
+                  <packing>
+                    <property name="expand">False</property>
+                    <property name="fill">True</property>
+                    <property name="position">0</property>
+                  </packing>
+                </child>
               </object>
               <packing>
                 <property name="left-attach">0</property>

@@ -884,19 +884,17 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
     if (bRoundedRibbon)
     {
         nOff = nOff3 = 0;
-        if (pItem->m_bEnabled && (nState & (ControlState::SELECTED | ControlState::ROLLOVER)))
+        if (nState & ControlState::SELECTED)
         {
-            tools::Rectangle aPill(aRect);
-            aPill.AdjustLeft(2);
-            aPill.AdjustRight(-2);
-            aPill.AdjustTop(1);
-            aPill.AdjustBottom(-2);
-            Color aFill(rStyleSettings.GetWindowColor());
-            aFill.Merge(rStyleSettings.GetAccentColor(), nState & ControlState::SELECTED ? 207 : 230);
+            const tools::Long nInset = aRect.GetWidth() / 6;
+            const tools::Long nHeight = std::max<tools::Long>(2, rRenderContext.GetTextHeight() / 7);
+            const tools::Long nBottom = aRect.Bottom() - 1;
+            const tools::Rectangle aUnderline(aRect.Left() + nInset, nBottom - nHeight + 1,
+                                              aRect.Right() - nInset, nBottom);
             auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
             rRenderContext.SetLineColor();
-            rRenderContext.SetFillColor(aFill);
-            rRenderContext.DrawRect(aPill, 6, 6);
+            rRenderContext.SetFillColor(rStyleSettings.GetAccentColor());
+            rRenderContext.DrawRect(aUnderline, 1, 1);
         }
     }
     else if (rRenderContext.IsNativeControlSupported(ControlType::TabItem, ControlPart::Entire))
@@ -995,7 +993,9 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
             nStyle |= DrawTextFlags::Disable;
 
         Color aColor(rStyleSettings.GetTabTextColor());
-        if (!bRoundedRibbon && (nState & ControlState::SELECTED))
+        if (bRoundedRibbon && (nState & ControlState::ROLLOVER))
+            aColor = rStyleSettings.GetAccentColor();
+        else if (!bRoundedRibbon && (nState & ControlState::SELECTED))
             aColor = rStyleSettings.GetTabHighlightTextColor();
         else if (!bRoundedRibbon && (nState & ControlState::ROLLOVER))
             aColor = rStyleSettings.GetTabRolloverTextColor();
