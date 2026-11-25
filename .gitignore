@@ -202,3 +202,6 @@ gdb.txt
 
 # xml unit tests sometimes leave these lying around
 **/secmod.db
+
+# Local Windows Writer preview
+/.stylized-writer/
