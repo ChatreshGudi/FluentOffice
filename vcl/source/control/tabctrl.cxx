@@ -93,7 +93,14 @@ struct ImplTabCtrlData
 {
     std::vector< ImplTabItem >      maItemList;
     VclPtr<ListBox>                 mpListBox;
+    bool                           mbRoundedRibbon = false;
 };
+
+static bool lcl_UseRoundedRibbon(const ImplTabCtrlData& rData, const StyleSettings& rStyle)
+{
+    return rData.mbRoundedRibbon && !rStyle.GetHighContrastMode()
+           && !(rStyle.GetOptions() & StyleSettingsOptions::Mono);
+}
 
 // for the Tab positions
 #define TAB_PAGERECT        0xFFFF
@@ -873,8 +880,26 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
         assert(nState & ControlState::ROLLOVER);
     }
 
-    bNativeOK = rRenderContext.IsNativeControlSupported(ControlType::TabItem, ControlPart::Entire);
-    if ( bNativeOK )
+    const bool bRoundedRibbon = lcl_UseRoundedRibbon(*mpTabCtrlData, rStyleSettings);
+    if (bRoundedRibbon)
+    {
+        nOff = nOff3 = 0;
+        if (pItem->m_bEnabled && (nState & (ControlState::SELECTED | ControlState::ROLLOVER)))
+        {
+            tools::Rectangle aPill(aRect);
+            aPill.AdjustLeft(2);
+            aPill.AdjustRight(-2);
+            aPill.AdjustTop(1);
+            aPill.AdjustBottom(-2);
+            Color aFill(rStyleSettings.GetWindowColor());
+            aFill.Merge(rStyleSettings.GetAccentColor(), nState & ControlState::SELECTED ? 207 : 230);
+            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+            rRenderContext.SetLineColor();
+            rRenderContext.SetFillColor(aFill);
+            rRenderContext.DrawRect(aPill, 6, 6);
+        }
+    }
+    else if (rRenderContext.IsNativeControlSupported(ControlType::TabItem, ControlPart::Entire))
     {
         TabitemValue tiValue(tools::Rectangle(pItem->maRect.Left() + TAB_ITEM_OFFSET_X,
                                               pItem->maRect.Top() + TAB_ITEM_OFFSET_Y,
@@ -900,7 +925,7 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
                                                aCtrlRegion, nState, tiValue, OUString());
     }
 
-    if (!bNativeOK)
+    if (!bRoundedRibbon && !bNativeOK)
     {
         if (!(rStyleSettings.GetOptions() & StyleSettingsOptions::Mono))
         {
@@ -970,9 +995,9 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
             nStyle |= DrawTextFlags::Disable;
 
         Color aColor(rStyleSettings.GetTabTextColor());
-        if (nState & ControlState::SELECTED)
+        if (!bRoundedRibbon && (nState & ControlState::SELECTED))
             aColor = rStyleSettings.GetTabHighlightTextColor();
-        else if (nState & ControlState::ROLLOVER)
+        else if (!bRoundedRibbon && (nState & ControlState::ROLLOVER))
             aColor = rStyleSettings.GetTabRolloverTextColor();
 
         Color aOldColor(rRenderContext.GetTextColor());
@@ -1129,7 +1154,20 @@ void TabControl::Paint( vcl::RenderContext& rRenderContext, const tools::Rectang
         aRect.AdjustRight(10 );
     }
 
-    if (rRenderContext.IsNativeControlSupported(ControlType::TabPane, ControlPart::Entire))
+    if (lcl_UseRoundedRibbon(*mpTabCtrlData, rStyleSettings))
+    {
+        if (!bNoTabPage && lcl_canPaint(rRenderContext, rRect, aRect))
+        {
+            const Color& rSurface = rStyleSettings.GetWindowColor();
+            Color aOutline(rSurface);
+            aOutline.Merge(rStyleSettings.GetShadowColor(), 208);
+            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+            rRenderContext.SetLineColor(aOutline);
+            rRenderContext.SetFillColor(rSurface);
+            rRenderContext.DrawRect(aRect, 8, 8);
+        }
+    }
+    else if (rRenderContext.IsNativeControlSupported(ControlType::TabPane, ControlPart::Entire))
     {
         const bool bPaneWithHeader = mbShowTabs && rRenderContext.IsNativeControlSupported(ControlType::TabPane, ControlPart::TabPaneWithHeader);
         tools::Rectangle aHeaderRect(aRect.Left(), 0, aRect.Right(), aRect.Top());
@@ -2149,6 +2187,11 @@ bool TabControl::set_property(const OUString &rKey, const OUString &rValue)
     {
         mbShowTabs = toBool(rValue);
         queue_resize();
+    }
+    else if (rKey == "rounded-ribbon")
+    {
+        mpTabCtrlData->mbRoundedRibbon = toBool(rValue);
+        Invalidate();
     }
     else
         return Control::set_property(rKey, rValue);

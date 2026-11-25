@@ -9,7 +9,7 @@
   <dependency file="writer"/>
   <oor:component-data oor:package="org.openoffice.Office" oor:name="Common">
     <node oor:name="Appearance">
-      <prop oor:name="LibreOfficeTheme"><value>1</value></prop>
+      <prop oor:name="LibreOfficeTheme"><value>0</value></prop>
       <prop oor:name="ApplicationAppearance"><value>1</value></prop>
     </node>
     <node oor:name="Misc">
@@ -66,6 +66,14 @@
     <node oor:name="Layout">
       <node oor:name="Window">
         <prop oor:name="ShowRulers"><value>false</value></prop>
+      </node>
+    </node>
+  </oor:component-data>
+  <oor:component-data oor:package="org.openoffice.Office" oor:name="Views">
+    <node oor:name="Windows">
+      <!-- Writer's sidebar (SID_SIDEBAR) starts closed. -->
+      <node oor:name="swriter/10336" oor:op="fuse">
+        <prop oor:name="Visible"><value>false</value></prop>
       </node>
     </node>
   </oor:component-data>

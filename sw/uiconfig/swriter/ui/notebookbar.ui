@@ -2386,6 +2386,10 @@
       </object>
     </child>
   </object>
+  <object class="GtkImage" id="WriterSearchImage">
+    <property name="can-focus">False</property>
+    <property name="icon-name">cmd/sc_searchdialog.png</property>
+  </object>
   <!-- n-columns=1 n-rows=1 -->
   <object class="GtkGrid" id="NotebookBar">
     <property name="visible">True</property>
@@ -2409,17 +2413,11 @@
             <property name="margin-start">5</property>
             <property name="margin-end">5</property>
             <child>
-              <object class="GtkLabel" id="WriterName">
+              <object class="GtkBox" id="WriterUtilitySpacer">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="halign">start</property>
-                <property name="valign">center</property>
                 <property name="hexpand">True</property>
-                <property name="label" translatable="yes" context="TabbedWriter|WriterName">Stylized Writer</property>
-                <attributes>
-                  <attribute name="weight" value="bold"/>
-                  <attribute name="scale" value="1.14"/>
-                </attributes>
+                <property name="width-request">288</property>
               </object>
               <packing>
                 <property name="left-attach">0</property>
@@ -2427,26 +2425,15 @@
               </packing>
             </child>
             <child>
-              <object class="sfxlo-NotebookbarToolBox" id="WriterSearchBar">
+              <object class="GtkButton" id="WriterSearchCommands">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
+                <property name="receives-default">False</property>
                 <property name="halign">center</property>
                 <property name="valign">center</property>
-                <property name="toolbar-style">both-horiz</property>
-                <property name="show-arrow">False</property>
-                <property name="icon_size">1</property>
-                <child>
-                  <object class="GtkToolButton" id="WriterSearchCommands">
-                    <property name="visible">True</property>
-                    <property name="action-name">.uno:CommandPopup</property>
-                    <property name="icon-name">cmd/sc_searchdialog.png</property>
-                    <property name="width-request">244</property>
-                  </object>
-                  <packing>
-                    <property name="expand">False</property>
-                    <property name="homogeneous">True</property>
-                  </packing>
-                </child>
+                <property name="width-request">384</property>
+                <property name="action-name">.uno:CommandPopup</property>
+                <property name="image">WriterSearchImage</property>
               </object>
               <packing>
                 <property name="left-attach">1</property>
@@ -2515,8 +2502,9 @@
             <property name="visible">True</property>
             <property name="can-focus">True</property>
             <property name="hexpand">True</property>
-            <property name="margin-start">8</property>
-            <property name="margin-end">8</property>
+            <property name="rounded-ribbon">True</property>
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
             <child>
               <object class="sfxlo-PriorityHBox" id="File Tab">
                 <property name="visible">True</property>
@@ -2634,7 +2622,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -2763,7 +2751,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -2869,7 +2857,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -3020,7 +3008,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -3197,7 +3185,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -3276,7 +3264,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -3512,7 +3500,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -3797,7 +3785,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -3848,7 +3836,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -4179,7 +4167,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="margin-start">3</property>
                             <property name="orientation">vertical</property>
@@ -4418,7 +4406,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -4610,7 +4598,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -4689,7 +4677,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -4856,7 +4844,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -4983,7 +4971,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -5062,7 +5050,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -5189,7 +5177,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -5318,7 +5306,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -5397,7 +5385,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -5676,7 +5664,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -5730,7 +5718,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6046,7 +6034,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6232,7 +6220,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6338,7 +6326,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6429,7 +6417,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6691,7 +6679,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6745,7 +6733,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -6891,7 +6879,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -7379,7 +7367,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -7485,7 +7473,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -7591,7 +7579,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -7697,7 +7685,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -7826,7 +7814,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -7950,7 +7938,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -8164,7 +8152,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -8293,7 +8281,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -8372,7 +8360,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -8523,7 +8511,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -8677,7 +8665,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -8810,7 +8798,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator7">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -8976,7 +8964,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -9030,7 +9018,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator8">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -9163,7 +9151,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator9">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -9258,7 +9246,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator10">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -9543,7 +9531,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -9705,7 +9693,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator11">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -9812,7 +9800,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator14">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -10023,7 +10011,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator13">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -10224,7 +10212,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -10278,7 +10266,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator12">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -10381,7 +10369,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator15">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -10515,7 +10503,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator" id="separator40">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="halign">end</property>
                             <property name="margin-top">5</property>
@@ -10854,7 +10842,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
@@ -10960,7 +10948,7 @@
                         </child>
                         <child>
                           <object class="GtkSeparator">
-                            <property name="visible">True</property>
+                            <property name="visible">False</property>
                             <property name="can-focus">False</property>
                             <property name="orientation">vertical</property>
                           </object>
