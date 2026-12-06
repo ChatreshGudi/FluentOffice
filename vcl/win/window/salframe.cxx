@@ -52,6 +52,7 @@
 #include <vcl/timer.hxx>
 #include <vcl/settings.hxx>
 #include <vcl/themecolors.hxx>
+#include <writerinteraction.hxx>
 #include <vcl/keycodes.hxx>
 #include <vcl/window.hxx>
 #include <vcl/wrkwin.hxx>
@@ -2904,6 +2905,20 @@ void WinSalFrame::UpdateSettings( AllSettings& rSettings )
     aStyleSettings.SetMenuColor(aStyleSettings.GetWindowColor());
     if (ThemeColors::VclPluginCanUseThemeColors())
         lcl_LoadColorsFromTheme(aStyleSettings);
+    if (vcl::writer::usesNeutralInteraction(aStyleSettings))
+    {
+        const auto aPalette = vcl::writer::interactionPalette(aStyleSettings);
+        const Color aText(aStyleSettings.GetWindowTextColor());
+        aStyleSettings.SetHighlightColor(aPalette.selection);
+        aStyleSettings.SetHighlightTextColor(aText);
+        aStyleSettings.SetListBoxWindowHighlightColor(aPalette.selection);
+        aStyleSettings.SetListBoxWindowHighlightTextColor(aText);
+        aStyleSettings.SetMenuHighlightColor(aPalette.hover);
+        aStyleSettings.SetMenuHighlightTextColor(aText);
+        aStyleSettings.SetMenuBarRolloverColor(aPalette.hover);
+        aStyleSettings.SetMenuBarRolloverTextColor(aText);
+        aStyleSettings.SetMenuBarHighlightTextColor(aText);
+    }
     aStyleSettings.SetSystemColorsLoaded(true);
 
     rSettings.SetMouseSettings( aMouseSettings );

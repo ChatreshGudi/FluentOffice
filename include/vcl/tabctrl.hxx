@@ -41,6 +41,10 @@ class ToolBox;
 
 class UNLESS_MERGELIBS_MORE(VCL_DLLPUBLIC) TabControl : public Control
 {
+    friend class TabPage;
+    friend class ToolBox;
+    SAL_DLLPRIVATE bool UsesRoundedRibbon(const StyleSettings& rStyle) const;
+
 protected:
     std::unique_ptr<ImplTabCtrlData> mpTabCtrlData;
     tools::Long                mnLastWidth;

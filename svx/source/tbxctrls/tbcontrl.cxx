@@ -1894,7 +1894,9 @@ void SvxFontNameBox_Impl::SetOptimalSize()
     // set width in chars low so the size request will not be overridden
     m_xWidget->set_entry_width_chars(1);
     // tdf#132338 purely using this calculation to keep things their traditional width
-    Size aSize(LogicToPixel(Size((COMBO_WIDTH_IN_CHARS +5) * 4, 0), MapMode(MapUnit::MapAppFont)));
+    const bool bHomeRibbon = GetParent() && GetParent()->get_id() == "bxHomeCharFontName";
+    const int nWidthInChars = bHomeRibbon ? COMBO_WIDTH_IN_CHARS - 3 : COMBO_WIDTH_IN_CHARS + 5;
+    Size aSize(LogicToPixel(Size(nWidthInChars * 4, 0), MapMode(MapUnit::MapAppFont)));
     m_xWidget->set_size_request(aSize.Width(), -1);
 
     SetSizePixel(get_preferred_size());

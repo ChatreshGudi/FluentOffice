@@ -29,6 +29,10 @@
 #include <vcl/layout.hxx>
 #include <vcl/menu.hxx>
 #include <vcl/settings.hxx>
+#include <vcl/tabctrl.hxx>
+#include <writerinteraction.hxx>
+#include <writerribbon.hxx>
+#include <vcl/outdev/ScopedStates.hxx>
 #include <vcl/ptrstyle.hxx>
 #include <bitmaps.hlst>
 #include <toolbarvalue.hxx>
@@ -2510,6 +2514,45 @@ void ToolBox::ImplDrawButton(vcl::RenderContext& rRenderContext, const tools::Re
 {
     // draws toolbar button background either native or using a coloured selection
     // if bIsWindow is true, the corresponding item is a control and only a selection border will be drawn
+
+    if (bEnabled && !bIsWindow && (highlight || bChecked))
+    {
+        const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+        for (auto* pParent = GetParent(); pParent; pParent = pParent->GetParent())
+        {
+            if (pParent->GetType() != WindowType::TABCONTROL)
+                continue;
+            if (static_cast<const TabControl*>(pParent)->UsesRoundedRibbon(rStyle))
+            {
+                const bool bNeutral = vcl::writer::usesNeutralInteraction(rStyle);
+                if (!bNeutral && highlight != 2)
+                    break;
+                auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+                vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+                Color aFill(rStyle.GetWindowColor());
+                Color aOutline(rStyle.GetWindowTextColor());
+                if (bNeutral)
+                {
+                    const auto aPalette = vcl::writer::interactionPalette(rStyle);
+                    aFill = highlight == 1 ? aPalette.pressed
+                                           : (bChecked ? aPalette.selection : aPalette.hover);
+                    aOutline = aPalette.indicator;
+                }
+                else
+                    aFill.Merge(rStyle.GetWindowTextColor(), bChecked ? 220 : 234);
+
+                if (bChecked)
+                    rRenderContext.SetLineColor(aOutline);
+                else
+                    rRenderContext.SetLineColor();
+                rRenderContext.SetFillColor(aFill);
+                rRenderContext.DrawPolyPolygon(
+                    vcl::writer::roundedPath(rRect, 4.5 * rRenderContext.GetDPIScaleFactor()));
+                return;
+            }
+            break;
+        }
+    }
 
     bool bNativeOk = false;
     if( !bIsWindow && rRenderContext.IsNativeControlSupported( ControlType::Toolbar, ControlPart::Button ) )

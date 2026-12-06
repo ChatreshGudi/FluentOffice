@@ -19,6 +19,7 @@
 #include <frozen/unordered_map.h>
 
 #include <comphelper/lok.hxx>
+#include <cmath>
 #include <o3tl/string_view.hxx>
 #include <officecfg/Office/Common.hxx>
 #include <osl/module.hxx>
@@ -54,6 +55,10 @@
 #include <vcl/toolkit/treelistentry.hxx>
 #include <vcl/toolkit/vclmedit.hxx>
 #include <vcl/settings.hxx>
+#include <vcl/outdev/ScopedStates.hxx>
+#include <listbox.hxx>
+#include <writerinteraction.hxx>
+#include <writerribbon.hxx>
 #include <slider.hxx>
 #include <vcl/weld/Builder.hxx>
 #include <vcl/weld/weldutils.hxx>
@@ -167,6 +172,242 @@ SymbolType VclBuilder::mapStockToSymbol(std::u16string_view sType)
 namespace
 {
     void setupFromActionName(Button *pButton, VclBuilder::stringmap &rMap, const css::uno::Reference<css::frame::XFrame>& rFrame);
+
+    class RibbonDivider final : public Control
+    {
+    public:
+        explicit RibbonDivider(vcl::Window* pParent)
+            : Control(pParent, WB_HIDE)
+        {
+            SetBackground();
+            SetPaintTransparent(true);
+            SetAccessibleRole(css::accessibility::AccessibleRole::SEPARATOR);
+        }
+
+        Size GetOptimalSize() const override { return Size(1, 1); }
+
+        void Paint(vcl::RenderContext& rRenderContext, const tools::Rectangle&) override
+        {
+            const Size aSize = GetOutputSizePixel();
+            if (aSize.IsEmpty())
+                return;
+            const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+            Color aLine = rStyle.GetSeparatorColor();
+            if (!rStyle.GetHighContrastMode())
+            {
+                aLine = rStyle.GetWindowColor();
+                aLine.Merge(rStyle.GetWindowTextColor(), 226);
+            }
+            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR);
+            rRenderContext.SetLineColor(aLine);
+            const auto nX = aSize.Width() / 2;
+            rRenderContext.DrawLine(Point(nX, 0), Point(nX, aSize.Height() - 1));
+        }
+    };
+
+    class RibbonFontFields final : public VclHBox
+    {
+    public:
+        explicit RibbonFontFields(vcl::Window* pParent)
+            : VclHBox(pParent)
+        {
+        }
+
+        void Paint(vcl::RenderContext& rRenderContext, const tools::Rectangle& rInvalid) override
+        {
+            VclHBox::Paint(rRenderContext, rInvalid);
+            const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+            if (rStyle.GetHighContrastMode())
+                return;
+
+            const auto aBounds = tools::Rectangle(Point(), GetOutputSizePixel());
+            const auto* pFirst = GetWindow(GetWindowType::FirstChild);
+            const auto* pLast = GetWindow(GetWindowType::LastChild);
+            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR
+                                                    | vcl::PushFlags::FILLCOLOR);
+            vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+            Color aOutline(rStyle.GetFieldColor());
+            aOutline.Merge(rStyle.GetFieldTextColor(), 203);
+            rRenderContext.SetLineColor(aOutline);
+            rRenderContext.SetFillColor(rStyle.GetFieldColor());
+            rRenderContext.DrawPolyPolygon(vcl::writer::roundedPath(
+                aBounds, 4 * rRenderContext.GetDPIScaleFactor()));
+            if (pFirst && pLast && pFirst != pLast && pFirst->IsVisible() && pLast->IsVisible())
+            {
+                if (pFirst->GetPosPixel().X() > pLast->GetPosPixel().X())
+                    std::swap(pFirst, pLast);
+                const auto nDivider = (pFirst->GetPosPixel().X() + pFirst->GetSizePixel().Width()
+                                       + pLast->GetPosPixel().X()) / 2;
+                rRenderContext.DrawLine(Point(nDivider, aBounds.Top() + 1),
+                                        Point(nDivider, aBounds.Bottom() - 1));
+            }
+        }
+    };
+
+    void paintRibbonFieldOutline(vcl::RenderContext& rRenderContext, const Size& rSize,
+                                 bool bFocused)
+    {
+        const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+        if (rStyle.GetHighContrastMode() || rSize.IsEmpty())
+            return;
+
+        auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR
+                                                | vcl::PushFlags::FILLCOLOR);
+        vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+        Color aOutline(rStyle.GetFieldColor());
+        aOutline.Merge(rStyle.GetFieldTextColor(), bFocused ? 125 : 203);
+        rRenderContext.SetLineColor(aOutline);
+        rRenderContext.SetFillColor();
+        rRenderContext.DrawPolyPolygon(vcl::writer::roundedPath(
+            tools::Rectangle(Point(), rSize), 4 * rRenderContext.GetDPIScaleFactor()));
+    }
+
+    class RibbonSpinField final : public FormattedField
+    {
+    public:
+        RibbonSpinField(vcl::Window* pParent, WinBits nStyle)
+            : FormattedField(pParent, nStyle | WB_FLATBUTTON)
+        {
+        }
+
+        Size GetOptimalSize() const override
+        {
+            const auto aNative = FormattedField::GetOptimalSize();
+            Size aSize = CalcSize(8);
+            const tools::Long nPadding = std::lround(7 * GetOutDev()->GetDPIScaleFactor());
+            aSize.setHeight(std::max(GetTextHeight() + nPadding, aNative.Height()));
+            return aSize;
+        }
+    };
+
+    class RibbonMenuSelector final : public ManagedMenuButton
+    {
+    public:
+        RibbonMenuSelector(vcl::Window* pParent, WinBits nStyle)
+            : ManagedMenuButton(pParent, nStyle)
+        {
+        }
+
+        void Paint(vcl::RenderContext& rRenderContext, const tools::Rectangle& rInvalid) override
+        {
+            ManagedMenuButton::Paint(rRenderContext, rInvalid);
+            paintRibbonFieldOutline(rRenderContext, GetOutputSizePixel(), HasFocus());
+        }
+    };
+
+    class RibbonComboBox final : public ComboBox
+    {
+        bool IsGrouped() const
+        {
+            for (auto* pParent = GetParent(); pParent; pParent = pParent->GetParent())
+            {
+                if (dynamic_cast<const RibbonFontFields*>(pParent))
+                    return true;
+            }
+            return false;
+        }
+
+        void UpdateGroupArrow()
+        {
+            if (!IsGrouped())
+                return;
+
+            const bool bHighContrast = GetSettings().GetStyleSettings().GetHighContrastMode();
+            for (sal_uInt16 nIndex = 0; nIndex < GetChildCount(); ++nIndex)
+            {
+                auto* pChild = GetChild(nIndex);
+                if (pChild->GetType() != WindowType::PUSHBUTTON)
+                    continue;
+                auto* pButton = static_cast<PushButton*>(pChild);
+                pButton->SetStyle(bHighContrast ? pButton->GetStyle() & ~WB_FLATBUTTON
+                                                 : pButton->GetStyle() | WB_FLATBUTTON);
+                pButton->SetSymbol(bHighContrast ? SymbolType::SPIN_DOWN : SymbolType::DONTKNOW);
+                pButton->SetModeImage(bHighContrast
+                                        ? Image()
+                                        : Image(StockImage::Yes,
+                                                u"sw/res/writer-ribbon/font-chevron.png"_ustr));
+                break;
+            }
+        }
+
+        void UpdatePopupColors()
+        {
+            auto aSettings = GetSettings();
+            auto aStyle = aSettings.GetStyleSettings();
+            if (!aStyle.GetHighContrastMode())
+            {
+                Color aSelection(aStyle.GetFieldColor());
+                if (vcl::writer::usesNeutralInteraction(aStyle))
+                    aSelection = vcl::writer::interactionPalette(aStyle).selection;
+                else
+                    aSelection.Merge(aStyle.GetFieldTextColor(), 224);
+                aStyle.SetHighlightColor(aSelection);
+                aStyle.SetHighlightTextColor(aStyle.GetFieldTextColor());
+                aSettings.SetStyleSettings(aStyle);
+            }
+            GetMainWindow()->SetSettings(aSettings);
+        }
+
+    public:
+        RibbonComboBox(vcl::Window* pParent, WinBits nStyle)
+            : ComboBox(pParent, nStyle)
+        {
+            UpdatePopupColors();
+        }
+
+        void DataChanged(const DataChangedEvent& rEvent) override
+        {
+            ComboBox::DataChanged(rEvent);
+            if (rEvent.GetType() == DataChangedEventType::SETTINGS
+                && (rEvent.GetFlags() & AllSettingsFlags::STYLE))
+            {
+                UpdatePopupColors();
+                UpdateGroupArrow();
+            }
+        }
+
+        void Paint(vcl::RenderContext& rRenderContext, const tools::Rectangle& rInvalid) override
+        {
+            ComboBox::Paint(rRenderContext, rInvalid);
+            const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+            if (rStyle.GetHighContrastMode() || IsGrouped())
+                return;
+
+            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+            vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+            Color aOutline(rStyle.GetWindowColor());
+            aOutline.Merge(rStyle.GetWindowTextColor(), 195);
+            rRenderContext.SetLineColor(aOutline);
+            rRenderContext.SetFillColor();
+            rRenderContext.DrawPolyPolygon(vcl::writer::roundedPath(
+                tools::Rectangle(Point(), GetOutputSizePixel()),
+                4 * rRenderContext.GetDPIScaleFactor()));
+        }
+
+        void Resize() override
+        {
+            ComboBox::Resize();
+            UpdateGroupArrow();
+            if (GetSettings().GetStyleSettings().GetHighContrastMode())
+                return;
+
+            for (sal_uInt16 nIndex = 0; nIndex < GetChildCount(); ++nIndex)
+            {
+                auto* pChild = GetChild(nIndex);
+                if (pChild != GetSubEdit() && pChild->GetType() != WindowType::PUSHBUTTON)
+                    continue;
+                Size aSize = pChild->GetSizePixel();
+                if (aSize.Width() <= 4 || aSize.Height() <= 2)
+                    continue;
+                Point aPosition = pChild->GetPosPixel();
+                aPosition.AdjustX(2);
+                aPosition.AdjustY(1);
+                aSize.AdjustWidth(-4);
+                aSize.AdjustHeight(-2);
+                pChild->SetPosSizePixel(aPosition, aSize);
+            }
+        }
+    };
 
 #if defined SAL_LOG_WARN
     bool isButtonType(WindowType eType)
@@ -1207,6 +1448,8 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
         bVertical = hasOrientationVertical(rMap);
         if (bVertical)
             xWindow = VclPtr<VclVBox>::Create(pParent);
+        else if (name == "GtkBox" && extractBoolEntry(rMap, u"ribbon-font-fields"_ustr, false))
+            xWindow = VclPtr<RibbonFontFields>::Create(pParent);
         else
             xWindow = VclPtr<VclHBox>::Create(pParent);
 
@@ -1332,7 +1575,11 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
             nBits |= WB_BORDER;
 
         connectFormattedFormatterAdjustment(id, sAdjustment);
-        VclPtrInstance<FormattedField> xField(pParent, nBits);
+        VclPtr<FormattedField> xField;
+        if (extractBoolEntry(rMap, u"ribbon-field"_ustr, false))
+            xField = VclPtr<RibbonSpinField>::Create(pParent, nBits | WB_NOBORDER);
+        else
+            xField = VclPtr<FormattedField>::Create(pParent, nBits);
         xField->GetFormatter().SetMinValue(0);
         xWindow = xField;
     }
@@ -1341,6 +1588,8 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
     else if (name == "GtkComboBox" || name == "GtkComboBoxText")
     {
         WinBits nBits = WB_CLIPCHILDREN|WB_LEFT|WB_VCENTER|WB_3DLOOK;
+        if (!extractHasFrame(rMap))
+            nBits |= WB_NOBORDER;
 
         bool bDropdown = BuilderUtils::extractDropdown(rMap);
 
@@ -1349,7 +1598,11 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
 
         if (extractEntry(rMap))
         {
-            VclPtrInstance<ComboBox> xComboBox(pParent, nBits);
+            VclPtr<ComboBox> xComboBox;
+            if (bDropdown && extractBoolEntry(rMap, u"ribbon-field"_ustr, false))
+                xComboBox = VclPtr<RibbonComboBox>::Create(pParent, nBits);
+            else
+                xComboBox = VclPtr<ComboBox>::Create(pParent, nBits);
             xComboBox->EnableAutoSize(true);
             xWindow = xComboBox;
         }
@@ -1369,7 +1622,11 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
     {
         // like tdf#135495 keep the name svtlo-ManagedMenuButton even though it's a misnomer
         // and is not dlsymed from the svt library
-        xWindow = VclPtr<ManagedMenuButton>::Create(pParent, WB_CLIPCHILDREN|WB_CENTER|WB_VCENTER|WB_FLATBUTTON);
+        WinBits nStyle = WB_CLIPCHILDREN | WB_CENTER | WB_VCENTER | WB_FLATBUTTON;
+        if (extractBoolEntry(rMap, u"ribbon-selector"_ustr, false))
+            xWindow = VclPtr<RibbonMenuSelector>::Create(pParent, nStyle);
+        else
+            xWindow = VclPtr<ManagedMenuButton>::Create(pParent, nStyle);
         OUString sMenu = BuilderUtils::extractCustomProperty(rMap);
         if (!sMenu.isEmpty())
             m_pVclParserState->m_aButtonMenuMaps.emplace_back(id, sMenu);
@@ -1566,6 +1823,17 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
         //such parentless GtkImages are temps used to set icons on buttons
         //default them to hidden to stop e.g. insert->index entry flicking temp
         //full screen windows
+        const bool bUseRibbonLabelIcon = extractBoolEntry(rMap, u"ribbon-label-icon"_ustr, false);
+        if (bUseRibbonLabelIcon)
+        {
+            for (const auto* pAncestor = pParent; pAncestor; pAncestor = pAncestor->GetParent())
+            {
+                if (pAncestor->get_id() != "RibbonLayoutParagraph")
+                    continue;
+                rMap[u"visible"_ustr] = "false";
+                break;
+            }
+        }
         if (!pParent)
         {
             rMap[u"visible"_ustr] = "false";
@@ -1574,7 +1842,10 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
     else if (name == "GtkSeparator")
     {
         bVertical = hasOrientationVertical(rMap);
-        xWindow = VclPtr<FixedLine>::Create(pParent, bVertical ? WB_VERT : WB_HORZ);
+        if (bVertical && extractBoolEntry(rMap, u"ribbon-divider"_ustr, false))
+            xWindow = VclPtr<RibbonDivider>::Create(pParent);
+        else
+            xWindow = VclPtr<FixedLine>::Create(pParent, bVertical ? WB_VERT : WB_HORZ);
     }
     else if (name == "GtkScrollbar")
     {
@@ -1696,6 +1967,8 @@ VclPtr<vcl::Window> VclBuilder::makeObject(vcl::Window *pParent, const OUString 
             }
 
             pToolBox->SetHelpId(nItemId, getHelpRoot() + id);
+            if (extractBoolEntry(rMap, u"ribbon-label"_ustr, false))
+                pToolBox->SetItemText(nItemId, extractLabel(rMap));
             OUString sTooltip(extractTooltipText(rMap));
             if (!sTooltip.isEmpty())
                 pToolBox->SetQuickHelpText(nItemId, sTooltip);

@@ -34,6 +34,7 @@
             <property name="spacing">6</property>
             <child>
               <object class="GtkImage" id="image6">
+                <property name="ribbon-label-icon">True</property>
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
                 <property name="halign">center</property>
@@ -48,6 +49,8 @@
             </child>
             <child>
               <object class="GtkSpinButton" id="aboveparaspacing">
+                <property name="has-frame">False</property>
+                <property name="ribbon-field">True</property>
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
                 <property name="tooltip_text" translatable="yes" context="paraulspacing|aboveparaspacing|tooltip_text">Above Paragraph Spacing</property>
@@ -58,7 +61,7 @@
                 <property name="digits">2</property>
               </object>
               <packing>
-                <property name="expand">False</property>
+                <property name="expand">True</property>
                 <property name="fill">True</property>
                 <property name="position">2</property>
               </packing>
@@ -77,6 +80,7 @@
             <property name="spacing">6</property>
             <child>
               <object class="GtkImage" id="image7">
+                <property name="ribbon-label-icon">True</property>
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
                 <property name="halign">center</property>
@@ -91,6 +95,8 @@
             </child>
             <child>
               <object class="GtkSpinButton" id="belowparaspacing">
+                <property name="has-frame">False</property>
+                <property name="ribbon-field">True</property>
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
                 <property name="tooltip_text" translatable="yes" context="paraulspacing|belowparaspacing|tooltip_text">Below Paragraph Spacing</property>
@@ -101,7 +107,7 @@
                 <property name="digits">2</property>
               </object>
               <packing>
-                <property name="expand">False</property>
+                <property name="expand">True</property>
                 <property name="fill">True</property>
                 <property name="position">2</property>
               </packing>

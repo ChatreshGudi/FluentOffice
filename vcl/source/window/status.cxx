@@ -31,6 +31,7 @@
 #include <vcl/status.hxx>
 #include <vcl/virdev.hxx>
 #include <vcl/settings.hxx>
+#include <vcl/writerbackdrop.hxx>
 #include <config_features.h>
 #include <svdata.hxx>
 #include <window.h>
@@ -191,6 +192,15 @@ void StatusBar::ApplySettings(vcl::RenderContext& rRenderContext)
     rRenderContext.SetTextColor(aColor);
 
     rRenderContext.SetTextFillColor();
+
+    if (!mbProgressMode && vcl::writer::hasDesktopAcrylic(*this))
+    {
+        const Wallpaper aBackdrop(vcl::writer::BackdropClear);
+        rRenderContext.SetBackground(aBackdrop);
+        mpImplData->mpVirDev->SetBackground(aBackdrop);
+        ImplGetWindowImpl()->mnNativeBackground = ControlPart::NONE;
+        return;
+    }
 
     if (IsControlBackground())
         aColor = GetControlBackground();

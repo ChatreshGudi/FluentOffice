@@ -20,6 +20,7 @@
 #include <vcl/commandevent.hxx>
 #include <vcl/event.hxx>
 #include <vcl/decoview.hxx>
+#include <vcl/outdev/ScopedStates.hxx>
 #include <vcl/rendercontext/SystemTextColorFlags.hxx>
 #include <vcl/toolkit/spinfld.hxx>
 #include <vcl/salnativewidgets.hxx>
@@ -29,8 +30,68 @@
 
 #include <spin.hxx>
 #include <svdata.hxx>
+#include <writerinteraction.hxx>
+#include <writerribbon.hxx>
+
+#include <cmath>
 
 namespace {
+
+bool lcl_UsesFlatSpinField(WinBits nStyle, const StyleSettings& rStyle)
+{
+    return (nStyle & (WB_FLATBUTTON | WB_SPIN | WB_DROPDOWN)) == (WB_FLATBUTTON | WB_SPIN)
+           && !rStyle.GetHighContrastMode() && !(rStyle.GetOptions() & StyleSettingsOptions::Mono);
+}
+
+void lcl_DrawFlatSpinField(vcl::RenderContext& rRenderContext, const Size& rSize,
+                           const SpinbuttonValue& rButtons, bool bFocused)
+{
+    if (rSize.IsEmpty())
+        return;
+
+    const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+    const double fScale = rRenderContext.GetDPIScaleFactor();
+    const auto aPalette = vcl::writer::interactionPalette(rStyle);
+    const Color aBackground = rStyle.GetFieldColor();
+    const Color aText = rStyle.GetFieldTextColor();
+    Color aOutline = aBackground;
+    aOutline.Merge(aText, bFocused ? 104 : 181);
+
+    auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+    vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+    rRenderContext.SetLineColor(aOutline);
+    rRenderContext.SetFillColor(aBackground);
+    rRenderContext.DrawPolyPolygon(
+        vcl::writer::roundedPath(tools::Rectangle(Point(), rSize), 4 * fScale));
+
+    const auto drawButton = [&](tools::Rectangle aButton, ControlState nState, bool bUp) {
+        if (aButton.IsEmpty())
+            return;
+        const Point aCenter = aButton.Center();
+        const bool bEnabled = bool(nState & ControlState::ENABLED);
+        const bool bPressed = bool(nState & ControlState::PRESSED);
+        if (bEnabled && (bPressed || (nState & ControlState::ROLLOVER)))
+        {
+            aButton.expand(-std::max<tools::Long>(1, std::lround(fScale)));
+            if (!aButton.IsEmpty())
+            {
+                rRenderContext.SetLineColor();
+                rRenderContext.SetFillColor(bPressed ? aPalette.pressed : aPalette.hover);
+                rRenderContext.DrawPolyPolygon(vcl::writer::roundedPath(aButton, 2 * fScale));
+            }
+        }
+
+        const double fRise = (bUp ? -1.0 : 1.0) * fScale;
+        basegfx::B2DPolygon aChevron;
+        aChevron.append({aCenter.X() - 2 * fScale, aCenter.Y() - fRise});
+        aChevron.append({double(aCenter.X()), aCenter.Y() + fRise});
+        aChevron.append({aCenter.X() + 2 * fScale, aCenter.Y() - fRise});
+        rRenderContext.SetLineColor(bEnabled ? aText : rStyle.GetDisableColor());
+        rRenderContext.DrawPolyLine(aChevron, std::max(1.0, fScale));
+    };
+    drawButton(rButtons.maUpperRect, rButtons.mnUpperState, true);
+    drawButton(rButtons.maLowerRect, rButtons.mnLowerState, false);
+}
 
 void lcl_GetSpinbuttonValue(vcl::Window* pWin,
                             const tools::Rectangle& rUpperRect, const tools::Rectangle& rLowerRect,
@@ -486,6 +547,10 @@ void SpinField::MouseMove(const MouseEvent& rMEvt)
 
 bool SpinField::EventNotify(NotifyEvent& rNEvt)
 {
+    if ((rNEvt.GetType() == NotifyEventType::GETFOCUS || rNEvt.GetType() == NotifyEventType::LOSEFOCUS)
+        && lcl_UsesFlatSpinField(GetStyle(), GetSettings().GetStyleSettings()))
+        Invalidate();
+
     bool bDone = false;
     if (rNEvt.GetType() == NotifyEventType::KEYINPUT)
     {
@@ -616,9 +681,18 @@ void SpinField::Paint(vcl::RenderContext& rRenderContext, const tools::Rectangle
         bool bEnabled = IsEnabled();
         bool bUpperEnabled = bEnabled && IsUpperEnabled();
         bool bLowerEnabled = bEnabled && IsLowerEnabled();
-        ImplDrawSpinButton(rRenderContext, this, maUpperRect, maLowerRect,
-                           mbUpperIn && bUpperEnabled, mbLowerIn && bLowerEnabled,
-                           bUpperEnabled, bLowerEnabled);
+        if (lcl_UsesFlatSpinField(GetStyle(), rRenderContext.GetSettings().GetStyleSettings()))
+        {
+            SpinbuttonValue aButtons;
+            lcl_GetSpinbuttonValue(this, maUpperRect, maLowerRect, mbUpperIn, mbLowerIn,
+                                   bUpperEnabled && !IsReadOnly(), bLowerEnabled && !IsReadOnly(),
+                                   false, aButtons);
+            lcl_DrawFlatSpinField(rRenderContext, GetOutputSizePixel(), aButtons, HasChildPathFocus());
+        }
+        else
+            ImplDrawSpinButton(rRenderContext, this, maUpperRect, maLowerRect,
+                               mbUpperIn && bUpperEnabled, mbLowerIn && bLowerEnabled,
+                               bUpperEnabled, bLowerEnabled);
     }
 
     if (GetStyle() & WB_DROPDOWN)
@@ -665,6 +739,15 @@ void SpinField::ImplCalcButtonAreas(const OutputDevice* pDev, const Size& rOutSz
         tools::Long nTop2 = nBottom1;
         if ( !(aSize.Height() & 0x01) )
             nBottom1--;
+
+        if (lcl_UsesFlatSpinField(GetStyle(), rStyleSettings))
+        {
+            const auto nButtonWidth = std::max<tools::Long>(1, std::lround(14 * pDev->GetDPIScaleFactor()));
+            const auto nLeft = std::max<tools::Long>(0, aSize.Width() - nButtonWidth);
+            rSpinUpArea = tools::Rectangle(nLeft, 0, aSize.Width() - 1, nBottom1);
+            rSpinDownArea = tools::Rectangle(nLeft, nTop2, aSize.Width() - 1, nBottom2);
+            return;
+        }
 
         bool bNativeRegionOK = false;
         tools::Rectangle aContentUp, aContentDown;
@@ -742,7 +825,17 @@ void SpinField::Resize()
         tools::Rectangle aArea( aPoint, pBorder->GetOutputSizePixel() );
 
         // adjust position and size of the edit field
-        if (GetNativeControlRegion(ControlType::Spinbox, ControlPart::SubEdit, aArea, ControlState::NONE,
+        if (lcl_UsesFlatSpinField(GetStyle(), GetSettings().GetStyleSettings()))
+        {
+            const double fScale = GetOutDev()->GetDPIScaleFactor();
+            const auto nLeft = std::max<tools::Long>(1, std::lround(4 * fScale));
+            const auto nTop = std::max<tools::Long>(1, std::lround(2 * fScale));
+            mpEdit->SetPosPixel(Point(nLeft, nTop));
+            bSubEditPositioned = true;
+            aSize.setWidth(std::max<tools::Long>(0, maUpperRect.Left() - nLeft));
+            aSize.setHeight(std::max<tools::Long>(0, aSize.Height() - 2 * nTop));
+        }
+        else if (GetNativeControlRegion(ControlType::Spinbox, ControlPart::SubEdit, aArea, ControlState::NONE,
                                    aControlValue, aBound, aContent) &&
             // there is just no useful native support for spinfields with dropdown
             !(GetStyle() & WB_DROPDOWN))
@@ -870,7 +963,8 @@ bool SpinField::PreNotify(NotifyEvent& rNEvt)
         if (pMouseEvt && !pMouseEvt->GetButtons() && !pMouseEvt->IsSynthetic() && !pMouseEvt->IsModifierChanged())
         {
             // trigger redraw if mouse over state has changed
-            if( IsNativeControlSupported(ControlType::Spinbox, ControlPart::Entire) ||
+            if( lcl_UsesFlatSpinField(GetStyle(), GetSettings().GetStyleSettings()) ||
+                IsNativeControlSupported(ControlType::Spinbox, ControlPart::Entire) ||
                 IsNativeControlSupported(ControlType::Spinbox, ControlPart::AllButtons) )
             {
                 tools::Rectangle* pRect = ImplFindPartRect( GetPointerPosPixel() );

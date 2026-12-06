@@ -26,6 +26,8 @@
 #include <tools/lazydelete.hxx>
 #include <vcl/gradient.hxx>
 #include <vcl/skia/SkiaHelper.hxx>
+#include <vcl/writerbackdrop.hxx>
+#include <cstdlib>
 #include <skia/utils.hxx>
 #include <skia/zone.hxx>
 #include <tools/debug.hxx>
@@ -809,6 +811,15 @@ void SkiaSalGraphicsImpl::privateDrawAlphaRect(tools::Long nX, tools::Long nY, t
     {
         SkPaint paint = makeFillPaint(fTransparency);
         paint.setAntiAlias(!blockAA && mParent.getAntiAlias());
+#ifdef _WIN32
+        static const bool bAcrylicRequested = std::getenv("SAL_WRITER_DESKTOP_ACRYLIC") != nullptr;
+        if (bAcrylicRequested && *moFillColor == vcl::writer::BackdropClear)
+        {
+            // Replace the old tint on repaint so partial redraws keep the same opacity.
+            paint.setColor(SkColorSetARGB(179, 0xe7, 0xef, 0xec));
+            paint.setBlendMode(SkBlendMode::kSrc);
+        }
+#endif
         // HACK: If the polygon is just a line, it still should be drawn. But when filling
         // Skia doesn't draw empty polygons, so in that case ensure the line is drawn.
         if (!moLineColor && SkSize::Make(nWidth, nHeight).isEmpty())

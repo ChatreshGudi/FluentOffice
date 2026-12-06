@@ -79,6 +79,7 @@ void SwView::SetZoom( SvxZoomType eZoomType, short nFactor, bool bViewOnly )
 
     Invalidate(SID_ZOOM_IN);
     Invalidate(SID_ZOOM_OUT);
+    Invalidate(FN_PREVIEW_ZOOM);
 
     collectUIInformation(OUString::number(nFactor));
 }

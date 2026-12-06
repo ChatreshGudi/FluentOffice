@@ -25,11 +25,13 @@
 #include <vcl/help.hxx>
 #include <vcl/layout.hxx>
 #include <vcl/notebookbar/notebookbar.hxx>
+#include <vcl/outdev/ScopedStates.hxx>
 #include <vcl/salnativewidgets.hxx>
 #include <vcl/svapp.hxx>
 #include <vcl/tabctrl.hxx>
 #include <vcl/tabpage.hxx>
 #include <vcl/themecolors.hxx>
+#include <vcl/timer.hxx>
 #include <vcl/toolbox.hxx>
 #include <vcl/toolkit/button.hxx>
 #include <vcl/menu.hxx>
@@ -40,7 +42,12 @@
 #include <bitmaps.hlst>
 #include <svdata.hxx>
 #include <window.h>
+#include <writerribbon.hxx>
 
+#include <basegfx/matrix/b2dhommatrix.hxx>
+
+#include <chrono>
+#include <cmath>
 #include <deque>
 #include <unordered_map>
 #include <vector>
@@ -94,12 +101,90 @@ struct ImplTabCtrlData
     std::vector< ImplTabItem >      maItemList;
     VclPtr<ListBox>                 mpListBox;
     bool                           mbRoundedRibbon = false;
+
+    explicit ImplTabCtrlData(TabControl& rOwner);
+    double GetUnderlineExtension(sal_uInt16 nTabId, bool bHovered,
+                                 const tools::Rectangle& rBounds);
+
+private:
+    TabControl& mrOwner;
+    AutoTimer maUnderlineTimer{"Writer tab underline"};
+    tools::Rectangle maUnderlineBounds;
+    std::chrono::steady_clock::time_point maUnderlineStart;
+    sal_uInt16 mnUnderlineTabId = 0;
+    double mfUnderlineStart = 0.0;
+    double mfUnderlineTarget = 0.0;
+
+    DECL_LINK(AnimateUnderline, Timer*, void);
 };
 
-static bool lcl_UseRoundedRibbon(const ImplTabCtrlData& rData, const StyleSettings& rStyle)
+namespace
 {
-    return rData.mbRoundedRibbon && !rStyle.GetHighContrastMode()
+constexpr auto gUnderlineDuration = std::chrono::milliseconds(120);
+}
+
+ImplTabCtrlData::ImplTabCtrlData(TabControl& rOwner)
+    : mrOwner(rOwner)
+{
+    maUnderlineTimer.SetTimeout(16);
+    maUnderlineTimer.SetInvokeHandler(LINK(this, ImplTabCtrlData, AnimateUnderline));
+}
+
+double ImplTabCtrlData::GetUnderlineExtension(sal_uInt16 nTabId, bool bHovered,
+                                              const tools::Rectangle& rBounds)
+{
+    const double fTarget = bHovered ? 1.0 : 0.0;
+    if (!MiscSettings::IsAnimatedOthersAllowed())
+    {
+        maUnderlineTimer.Stop();
+        return fTarget;
+    }
+
+    maUnderlineBounds = rBounds;
+    const auto aNow = std::chrono::steady_clock::now();
+    if (mnUnderlineTabId != nTabId)
+    {
+        mnUnderlineTabId = nTabId;
+        mfUnderlineStart = mfUnderlineTarget = 0.0;
+        maUnderlineStart = aNow;
+        maUnderlineTimer.Stop();
+    }
+
+    const double fTime = std::min<double>(
+        std::chrono::duration<double>(aNow - maUnderlineStart) / gUnderlineDuration, 1.0);
+    const double fEased = fTime * fTime * (3.0 - 2.0 * fTime);
+    const double fCurrent = std::lerp(mfUnderlineStart, mfUnderlineTarget, fEased);
+    if (mfUnderlineTarget != fTarget)
+    {
+        mfUnderlineStart = fCurrent;
+        mfUnderlineTarget = fTarget;
+        maUnderlineStart = aNow;
+        maUnderlineTimer.Start();
+    }
+    return fCurrent;
+}
+
+IMPL_LINK_NOARG(ImplTabCtrlData, AnimateUnderline, Timer*, void)
+{
+    if (std::chrono::steady_clock::now() - maUnderlineStart >= gUnderlineDuration)
+        maUnderlineTimer.Stop();
+    mrOwner.Invalidate(maUnderlineBounds);
+}
+
+bool TabControl::UsesRoundedRibbon(const StyleSettings& rStyle) const
+{
+    return mpTabCtrlData->mbRoundedRibbon && !rStyle.GetHighContrastMode()
            && !(rStyle.GetOptions() & StyleSettingsOptions::Mono);
+}
+
+static tools::Long lcl_RibbonHeaderGap(const OutputDevice& rDevice)
+{
+    return std::lround(8 * rDevice.GetDPIScaleFactor());
+}
+
+static tools::Long lcl_RibbonShadowHeight(const OutputDevice& rDevice)
+{
+    return std::lround(7 * rDevice.GetDPIScaleFactor());
 }
 
 // for the Tab positions
@@ -126,7 +211,7 @@ void TabControl::ImplInit( vcl::Window* pParent, WinBits nStyle )
     mbShowTabs                  = true;
     mbRestoreHelpId             = false;
     mbSmallInvalidate           = false;
-    mpTabCtrlData.reset(new ImplTabCtrlData);
+    mpTabCtrlData = std::make_unique<ImplTabCtrlData>(*this);
     mpTabCtrlData->mpListBox    = nullptr;
 
     ImplInitSettings( true );
@@ -232,6 +317,14 @@ ImplTabItem* TabControl::ImplGetItem( sal_uInt16 nId ) const
 Size TabControl::ImplGetItemSize( ImplTabItem* pItem, tools::Long nMaxWidth )
 {
     pItem->maFormatText = pItem->maText;
+    const bool bRoundedRibbon = UsesRoundedRibbon(GetSettings().GetStyleSettings());
+    auto aFontGuard = GetOutDev()->ScopedPush(vcl::PushFlags::FONT);
+    if (bRoundedRibbon)
+    {
+        vcl::Font aFont(GetOutDev()->GetFont());
+        aFont.SetWeight(WEIGHT_SEMIBOLD);
+        GetOutDev()->SetFont(aFont);
+    }
     Size aSize( GetOutDev()->GetCtrlTextWidth( pItem->maFormatText ), GetTextHeight() );
     Size aImageSize( 0, 0 );
     if( !!pItem->maTabImage )
@@ -244,8 +337,11 @@ Size TabControl::ImplGetItemSize( ImplTabItem* pItem, tools::Long nMaxWidth )
     if( aImageSize.Height() > aSize.Height() )
         aSize.setHeight( aImageSize.Height() );
 
-    aSize.AdjustWidth(TAB_ITEM_OFFSET_X*2 );
-    aSize.AdjustHeight(TAB_ITEM_OFFSET_Y*2 );
+    const float fScale = GetOutDev()->GetDPIScaleFactor();
+    const tools::Long nHorizontalPadding = TAB_ITEM_OFFSET_X * 2
+                                           + (bRoundedRibbon ? std::lround(5 * fScale) : 0);
+    aSize.AdjustWidth(nHorizontalPadding);
+    aSize.AdjustHeight(TAB_ITEM_OFFSET_Y * 2 + (bRoundedRibbon ? std::lround(3 * fScale) : 0));
 
     tools::Rectangle aCtrlRegion( Point( 0, 0 ), aSize );
     tools::Rectangle aBoundingRgn, aContentRgn;
@@ -253,7 +349,7 @@ Size TabControl::ImplGetItemSize( ImplTabItem* pItem, tools::Long nMaxWidth )
                                                       aSize.Width() - TAB_ITEM_OFFSET_X * 2,
                                                       aSize.Height() - TAB_ITEM_OFFSET_Y * 2),
                                      TabBarPosition::Top);
-    if(GetNativeControlRegion( ControlType::TabItem, ControlPart::Entire, aCtrlRegion,
+    if(!bRoundedRibbon && GetNativeControlRegion( ControlType::TabItem, ControlPart::Entire, aCtrlRegion,
                                            ControlState::ENABLED, aControlValue,
                                            aBoundingRgn, aContentRgn ) )
     {
@@ -276,7 +372,7 @@ Size TabControl::ImplGetItemSize( ImplTabItem* pItem, tools::Long nMaxWidth )
                 pItem->maFormatText = pItem->maFormatText.replaceAt( pItem->maFormatText.getLength()-aAppendStr.getLength()-1, 1, u"" );
             aSize.setWidth( GetOutDev()->GetCtrlTextWidth( pItem->maFormatText ) );
             aSize.AdjustWidth(aImageSize.Width() );
-            aSize.AdjustWidth(TAB_ITEM_OFFSET_X*2 );
+            aSize.AdjustWidth(nHorizontalPadding);
         }
         while ( (aSize.Width()+4 >= nMaxWidth) && (pItem->maFormatText.getLength() > aAppendStr.getLength()) );
         if ( aSize.Width()+4 >= nMaxWidth )
@@ -588,9 +684,15 @@ tools::Rectangle TabControl::ImplGetTabRect( sal_uInt16 nItemPos, tools::Long nW
         // visible tab to the bottom of the TabControl, otherwise it extends
         // from the top of the TabControl
         tools::Long nTabBottom = mbShowTabs ? aRect.Bottom() : 0;
-
         tools::Long nW = nWidth-TAB_OFFSET*2;
-        tools::Long nH = nHeight - nTabBottom - TAB_OFFSET*2;
+        tools::Long nBottomPadding = TAB_OFFSET;
+        if (UsesRoundedRibbon(GetSettings().GetStyleSettings()))
+        {
+            if (mbShowTabs)
+                nTabBottom += lcl_RibbonHeaderGap(*GetOutDev());
+            nBottomPadding += lcl_RibbonShadowHeight(*GetOutDev());
+        }
+        tools::Long nH = nHeight - nTabBottom - TAB_OFFSET - nBottomPadding;
         return (nW > 0 && nH > 0)
             ? tools::Rectangle( Point( TAB_OFFSET, nTabBottom + TAB_OFFSET ), Size( nW, nH ) )
             : tools::Rectangle();
@@ -880,22 +982,10 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
         assert(nState & ControlState::ROLLOVER);
     }
 
-    const bool bRoundedRibbon = lcl_UseRoundedRibbon(*mpTabCtrlData, rStyleSettings);
+    const bool bRoundedRibbon = UsesRoundedRibbon(rStyleSettings);
     if (bRoundedRibbon)
     {
         nOff = nOff3 = 0;
-        if (nState & ControlState::SELECTED)
-        {
-            const tools::Long nInset = aRect.GetWidth() / 6;
-            const tools::Long nHeight = std::max<tools::Long>(2, rRenderContext.GetTextHeight() / 7);
-            const tools::Long nBottom = aRect.Bottom() - 1;
-            const tools::Rectangle aUnderline(aRect.Left() + nInset, nBottom - nHeight + 1,
-                                              aRect.Right() - nInset, nBottom);
-            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
-            rRenderContext.SetLineColor();
-            rRenderContext.SetFillColor(rStyleSettings.GetAccentColor());
-            rRenderContext.DrawRect(aUnderline, 1, 1);
-        }
     }
     else if (rRenderContext.IsNativeControlSupported(ControlType::TabItem, ControlPart::Entire))
     {
@@ -970,8 +1060,11 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
 
     // set font accordingly, current item is painted bold
     // we set the font attributes always before drawing to be re-entrant (DrawNativeControl may trigger additional paints)
+    auto aFontGuard = rRenderContext.ScopedPush(vcl::PushFlags::FONT);
     vcl::Font aFont(rRenderContext.GetFont());
     aFont.SetTransparent(true);
+    if (bRoundedRibbon && (nState & ControlState::SELECTED))
+        aFont.SetWeight(WEIGHT_SEMIBOLD);
     rRenderContext.SetFont(aFont);
 
     Size aTabSize = aRect.GetSize();
@@ -993,9 +1086,7 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
             nStyle |= DrawTextFlags::Disable;
 
         Color aColor(rStyleSettings.GetTabTextColor());
-        if (bRoundedRibbon && (nState & ControlState::ROLLOVER))
-            aColor = rStyleSettings.GetAccentColor();
-        else if (!bRoundedRibbon && (nState & ControlState::SELECTED))
+        if (!bRoundedRibbon && (nState & ControlState::SELECTED))
             aColor = rStyleSettings.GetTabHighlightTextColor();
         else if (!bRoundedRibbon && (nState & ControlState::ROLLOVER))
             aColor = rStyleSettings.GetTabRolloverTextColor();
@@ -1009,6 +1100,32 @@ void TabControl::ImplDrawItem(vcl::RenderContext& rRenderContext, ImplTabItem co
                         nullptr, nullptr);
 
         rRenderContext.SetTextColor(aOldColor);
+
+        const bool bSelected = bool(nState & ControlState::SELECTED);
+        const bool bHovered = bool(nState & ControlState::ROLLOVER) && pItem->m_bEnabled;
+        if (bRoundedRibbon && (bSelected || bHovered))
+        {
+            const double fScale = rRenderContext.GetDPIScaleFactor();
+            const tools::Long nHeight = std::max<long>(2, std::lround(2 * fScale));
+            const tools::Long nBottom = aRect.Bottom() - 1;
+            const tools::Rectangle aBounds(aRect.Left(), nBottom - nHeight + 1, aRect.Right(),
+                                           nBottom);
+            const double fExtra = bSelected
+                                      ? 3 * mpTabCtrlData->GetUnderlineExtension(
+                                                pItem->id(), bHovered, aBounds)
+                                      : 2;
+            const tools::Long nExtra = std::lround(fExtra * fScale);
+            const tools::Rectangle aUnderline(
+                std::max(aBounds.Left(), aOutRect.Left() - nExtra), aBounds.Top(),
+                std::min(aBounds.Right(), aOutRect.Right() - 1 + nExtra), aBounds.Bottom());
+            auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+            vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+            rRenderContext.SetLineColor();
+            const Color aIndicator = bSelected ? Color(0x185abd)
+                : (rStyleSettings.GetWindowColor().IsDark() ? Color(0x818385) : Color(0xbfc1c0));
+            rRenderContext.SetFillColor(aIndicator);
+            rRenderContext.DrawPolyPolygon(vcl::writer::roundedPath(aUnderline, nHeight / 2.0));
+        }
     }
 
     if (!!pItem->maTabImage)
@@ -1154,17 +1271,33 @@ void TabControl::Paint( vcl::RenderContext& rRenderContext, const tools::Rectang
         aRect.AdjustRight(10 );
     }
 
-    if (lcl_UseRoundedRibbon(*mpTabCtrlData, rStyleSettings))
+    if (UsesRoundedRibbon(rStyleSettings))
     {
-        if (!bNoTabPage && lcl_canPaint(rRenderContext, rRect, aRect))
+        const tools::Long nShadowHeight = lcl_RibbonShadowHeight(rRenderContext);
+        tools::Rectangle aPaintBounds(aRect);
+        aPaintBounds.AdjustBottom(nShadowHeight);
+        if (!bNoTabPage && lcl_canPaint(rRenderContext, rRect, aPaintBounds))
         {
             const Color& rSurface = rStyleSettings.GetWindowColor();
             Color aOutline(rSurface);
-            aOutline.Merge(rStyleSettings.GetShadowColor(), 208);
+            aOutline.Merge(rStyleSettings.GetShadowColor(), 224);
+            const double fRadius = 9 * rRenderContext.GetDPIScaleFactor();
+            const auto aPanePath = vcl::writer::roundedPath(aRect, fRadius);
             auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+            vcl::ScopedAntialiasing aAntialiasing(rRenderContext, true);
+            rRenderContext.SetLineColor();
+            rRenderContext.SetFillColor(rSurface.IsDark() ? COL_BLACK : Color(0x354741));
+            for (tools::Long nOffset = nShadowHeight; nOffset > 0; --nOffset)
+            {
+                basegfx::B2DHomMatrix aOffset;
+                aOffset.translate(0, nOffset);
+                const double fWeight = (nShadowHeight + 1.0 - nOffset)
+                                       / (nShadowHeight * (nShadowHeight + 1.0));
+                rRenderContext.DrawTransparent(aOffset, aPanePath, 1.0 - 0.20 * fWeight);
+            }
             rRenderContext.SetLineColor(aOutline);
             rRenderContext.SetFillColor(rSurface);
-            rRenderContext.DrawRect(aRect, 8, 8);
+            rRenderContext.DrawPolyPolygon(aPanePath);
         }
     }
     else if (rRenderContext.IsNativeControlSupported(ControlType::TabPane, ControlPart::Entire))
@@ -1616,7 +1749,8 @@ bool TabControl::PreNotify( NotifyEvent& rNEvt )
         if( pMouseEvt && !pMouseEvt->GetButtons() && !pMouseEvt->IsSynthetic() && !pMouseEvt->IsModifierChanged() )
         {
             // trigger redraw if mouse over state has changed
-            if( IsNativeControlSupported(ControlType::TabItem, ControlPart::Entire) )
+            if (UsesRoundedRibbon(GetSettings().GetStyleSettings())
+                || IsNativeControlSupported(ControlType::TabItem, ControlPart::Entire))
             {
                 ImplTabItem *pItem = ImplGetItem(GetPointerPosPixel());
                 ImplTabItem *pLastItem = ImplGetItem(GetLastPointerPosPixel());
@@ -2144,6 +2278,12 @@ Size TabControl::ImplCalculateRequisition(sal_uInt16& nHeaderHeight) const
     }
 
     Size aOptimalSize(aOptimalPageSize);
+    if (UsesRoundedRibbon(GetSettings().GetStyleSettings()))
+    {
+        if (mbShowTabs && nTabLabelsBottom)
+            aOptimalSize.AdjustHeight(lcl_RibbonHeaderGap(*GetOutDev()));
+        aOptimalSize.AdjustHeight(lcl_RibbonShadowHeight(*GetOutDev()));
+    }
     aOptimalSize.AdjustHeight(nTabLabelsBottom );
     aOptimalSize.setWidth( std::max(nTabLabelsRight, aOptimalSize.Width()) );
 
@@ -2191,6 +2331,7 @@ bool TabControl::set_property(const OUString &rKey, const OUString &rValue)
     else if (rKey == "rounded-ribbon")
     {
         mpTabCtrlData->mbRoundedRibbon = toBool(rValue);
+        queue_resize();
         Invalidate();
     }
     else

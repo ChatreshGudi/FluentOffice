@@ -19,6 +19,7 @@
 
 #include <vcl/event.hxx>
 #include <vcl/layout.hxx>
+#include <vcl/tabctrl.hxx>
 #include <vcl/tabpage.hxx>
 #include <vcl/bitmap.hxx>
 #include <vcl/salnativewidgets.hxx>
@@ -146,6 +147,10 @@ void TabPage::Paint( vcl::RenderContext& rRenderContext, const tools::Rectangle&
 {
     // draw native tabpage only inside tabcontrols, standalone tabpages look ugly (due to bad dialog design)
     if( !(IsNativeControlSupported(ControlType::TabBody, ControlPart::Entire) && GetParent() && (GetParent()->GetType() == WindowType::TABCONTROL)) )
+        return;
+
+    const auto* pTabControl = static_cast<const TabControl*>(GetParent());
+    if (pTabControl->UsesRoundedRibbon(rRenderContext.GetSettings().GetStyleSettings()))
         return;
 
     const ImplControlValue aControlValue;

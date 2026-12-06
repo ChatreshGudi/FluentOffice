@@ -20,11 +20,15 @@
 #include <comphelper/string.hxx>
 #include <sal/log.hxx>
 
+#include <algorithm>
+#include <cmath>
+
 #include <comphelper/diagnose_ex.hxx>
 #include <tools/time.hxx>
 
 #include <vcl/window.hxx>
 #include <vcl/event.hxx>
+#include <vcl/outdev/ScopedStates.hxx>
 #include <vcl/salnativewidgets.hxx>
 #include <vcl/svapp.hxx>
 #include <vcl/wrkwin.hxx>
@@ -34,11 +38,29 @@
 #include <helpwin.hxx>
 #include <salframe.hxx>
 #include <svdata.hxx>
+#include <writerinteraction.hxx>
 
 #define HELPTEXTMARGIN_QUICK    3
 #define HELPTEXTMARGIN_BALLOON  6
 
 #define HELPTEXTMAXLEN        100
+
+namespace
+{
+struct TooltipColors
+{
+    Color background;
+    Color text;
+    Color border;
+};
+
+TooltipColors getTooltipColors(const StyleSettings& rStyle)
+{
+    if (rStyle.GetWindowColor().IsDark())
+        return {Color(0x292929), Color(0xf2f2f2), Color(0x656565)};
+    return {COL_WHITE, Color(0x242424), Color(0xb9b9b9)};
+}
+}
 
 static void ImplShowHelpWindow(vcl::Window* pParent, HelpWinStyle eHelpWinStyle,
                                QuickHelpFlags nStyle, const OUString& rHelpText,
@@ -284,9 +306,18 @@ void HelpTextWindow::ApplySettings(vcl::RenderContext& rRenderContext)
 {
     const StyleSettings& rStyleSettings = rRenderContext.GetSettings().GetStyleSettings();
     SetPointFont(rRenderContext, rStyleSettings.GetHelpFont());
-    rRenderContext.SetTextColor(rStyleSettings.GetHelpTextColor());
     rRenderContext.SetTextAlign(ALIGN_TOP);
 
+    if (vcl::writer::usesNeutralInteraction(rStyleSettings))
+    {
+        const auto aColors = getTooltipColors(rStyleSettings);
+        SetPaintTransparent(false);
+        rRenderContext.SetBackground(Wallpaper(aColors.background));
+        rRenderContext.SetTextColor(aColors.text);
+        return;
+    }
+
+    rRenderContext.SetTextColor(rStyleSettings.GetHelpTextColor());
     if (rRenderContext.IsNativeControlSupported(ControlType::Tooltip, ControlPart::Entire))
     {
         EnableChildTransparentMode();
@@ -323,7 +354,18 @@ void HelpTextWindow::SetHelpText( const OUString& rHelpText )
 {
     maHelpText = rHelpText;
     ApplySettings(*GetOutDev());
-    if ( meHelpWinStyle == HelpWinStyle::Quick && maHelpText.getLength() < HELPTEXTMAXLEN && maHelpText.indexOf('\n') < 0)
+    const bool bSingleLine = meHelpWinStyle == HelpWinStyle::Quick
+                             && maHelpText.getLength() < HELPTEXTMAXLEN
+                             && maHelpText.indexOf('\n') < 0;
+    const tools::Long nDefaultMargin = bSingleLine ? HELPTEXTMARGIN_QUICK : HELPTEXTMARGIN_BALLOON;
+    Point aTextOrigin(nDefaultMargin, nDefaultMargin);
+    if (vcl::writer::usesNeutralInteraction(GetSettings().GetStyleSettings()))
+    {
+        const double fScale = GetOutDev()->GetDPIScaleFactor();
+        aTextOrigin = Point(std::lround(7 * fScale), std::lround(4 * fScale));
+    }
+
+    if (bSingleLine)
     {
         Size aSize;
         aSize.setHeight( GetTextHeight() );
@@ -331,7 +373,7 @@ void HelpTextWindow::SetHelpText( const OUString& rHelpText )
             aSize.setWidth( GetOutDev()->GetCtrlTextWidth( maHelpText ) );
         else
             aSize.setWidth( GetTextWidth( maHelpText ) );
-        maTextRect = tools::Rectangle( Point( HELPTEXTMARGIN_QUICK, HELPTEXTMARGIN_QUICK ), aSize );
+        maTextRect = tools::Rectangle(aTextOrigin, aSize);
     }
     else // HelpWinStyle::Balloon
     {
@@ -355,7 +397,7 @@ void HelpTextWindow::SetHelpText( const OUString& rHelpText )
         maTextRect = aTextRect;
 
         // safety distance...
-        maTextRect.SetPos( Point( HELPTEXTMARGIN_BALLOON, HELPTEXTMARGIN_BALLOON ) );
+        maTextRect.SetPos(aTextOrigin);
     }
 
     Size aSize( CalcOutSize() );
@@ -374,9 +416,26 @@ void HelpTextWindow::ImplShow()
 
 void HelpTextWindow::Paint( vcl::RenderContext& rRenderContext, const tools::Rectangle& )
 {
-    // paint native background
+    const auto& rStyle = rRenderContext.GetSettings().GetStyleSettings();
+    const bool bStyledTooltip = vcl::writer::usesNeutralInteraction(rStyle);
     bool bNativeOK = false;
-    if (rRenderContext.IsNativeControlSupported(ControlType::Tooltip, ControlPart::Entire))
+    if (bStyledTooltip)
+    {
+        const auto aColors = getTooltipColors(rStyle);
+        auto aGuard = rRenderContext.ScopedPush(vcl::PushFlags::LINECOLOR | vcl::PushFlags::FILLCOLOR);
+        tools::Rectangle aBounds(Point(), GetOutputSizePixel());
+        rRenderContext.SetLineColor();
+        rRenderContext.SetFillColor(aColors.border);
+        rRenderContext.DrawRect(aBounds);
+        const auto nBorder = std::max<tools::Long>(1, std::lround(rRenderContext.GetDPIScaleFactor()));
+        aBounds.shrink(nBorder);
+        if (!aBounds.IsEmpty())
+        {
+            rRenderContext.SetFillColor(aColors.background);
+            rRenderContext.DrawRect(aBounds);
+        }
+    }
+    else if (rRenderContext.IsNativeControlSupported(ControlType::Tooltip, ControlPart::Entire))
     {
         tools::Rectangle aCtrlRegion(Point(0, 0), GetOutputSizePixel());
         ImplControlValue aControlValue;
@@ -402,7 +461,7 @@ void HelpTextWindow::Paint( vcl::RenderContext& rRenderContext, const tools::Rec
     }
 
     // border
-    if (bNativeOK)
+    if (bStyledTooltip || bNativeOK)
         return;
 
     Size aSz = GetOutputSizePixel();

@@ -18,6 +18,11 @@
 
 interface BaseTextEditView
 {
+    FN_PREVIEW_ZOOM
+    [
+        ExecMethod = Execute ;
+        StateMethod = GetState ;
+    ]
     SID_ZOOM_IN
     [
         ExecMethod = Execute ;

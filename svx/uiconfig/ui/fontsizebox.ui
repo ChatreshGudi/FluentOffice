@@ -13,6 +13,8 @@
         <property name="can-focus">False</property>
         <property name="hexpand">True</property>
         <property name="has-entry">True</property>
+        <property name="has-frame">False</property>
+        <property name="ribbon-field">True</property>
         <child internal-child="entry">
           <object class="GtkEntry">
             <property name="can-focus">True</property>

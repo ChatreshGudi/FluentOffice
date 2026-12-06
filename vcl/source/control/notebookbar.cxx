@@ -21,6 +21,8 @@
 #include <vcl/taskpanelist.hxx>
 #include <vcl/themecolors.hxx>
 #include <vcl/NotebookbarContextControl.hxx>
+#include <vcl/writerbackdrop.hxx>
+#include <vcl/skia/SkiaHelper.hxx>
 #include <cppuhelper/implbase.hxx>
 #include <comphelper/processfactory.hxx>
 #include <officecfg/Office/Common.hxx>
@@ -30,6 +32,91 @@
 #include <com/sun/star/frame/FrameAction.hpp>
 #include <com/sun/star/ui/ContextChangeEventMultiplexer.hpp>
 #include <comphelper/lok.hxx>
+
+#ifdef _WIN32
+#include <vcl/sysdata.hxx>
+#include <dwmapi.h>
+#include <cstdlib>
+
+namespace
+{
+constexpr wchar_t gWriterAcrylicProperty[] = L"LibreOffice.Writer.DesktopAcrylic";
+
+using BackdropAttributeSetter = decltype(&DwmSetWindowAttribute);
+
+BackdropAttributeSetter backdropAttributeSetter()
+{
+    // The Windows VCL plugin links dwmapi. Keep the core VCL library independent of it.
+    return reinterpret_cast<BackdropAttributeSetter>(
+        GetProcAddress(GetModuleHandleW(L"dwmapi.dll"), "DwmSetWindowAttribute"));
+}
+
+void resetDesktopAcrylic(HWND hWindow, BackdropAttributeSetter pSetAttribute)
+{
+    const BOOL bNoAlpha = FALSE;
+    pSetAttribute(hWindow, DWMWA_REDIRECTIONBITMAP_ALPHA, &bNoAlpha, sizeof(bNoAlpha));
+    const DWM_SYSTEMBACKDROP_TYPE nDefault = DWMSBT_AUTO;
+    pSetAttribute(hWindow, DWMWA_SYSTEMBACKDROP_TYPE, &nDefault, sizeof(nDefault));
+    const COLORREF nDefaultCaption = DWMWA_COLOR_DEFAULT;
+    pSetAttribute(hWindow, DWMWA_CAPTION_COLOR, &nDefaultCaption, sizeof(nDefaultCaption));
+}
+
+void disableDesktopAcrylic(const vcl::Window& rWindow)
+{
+    const SystemEnvData* pData = rWindow.GetSystemData();
+    if (pData && pData->hWnd && RemovePropW(pData->hWnd, gWriterAcrylicProperty))
+        if (const auto pSetAttribute = backdropAttributeSetter())
+            resetDesktopAcrylic(pData->hWnd, pSetAttribute);
+}
+
+bool enableDesktopAcrylic(const vcl::Window& rWindow)
+{
+    static const bool bRequested = std::getenv("SAL_WRITER_DESKTOP_ACRYLIC") != nullptr;
+    if (!bRequested || !SkiaHelper::isVCLSkiaEnabled()
+        || rWindow.GetSettings().GetStyleSettings().GetHighContrastMode())
+        return false;
+    const SystemEnvData* pData = rWindow.GetSystemData();
+    if (!pData || !pData->hWnd)
+        return false;
+    if (GetPropW(pData->hWnd, gWriterAcrylicProperty))
+        return true;
+
+    const auto pSetAttribute = backdropAttributeSetter();
+    if (!pSetAttribute)
+        return false;
+
+    const DWM_SYSTEMBACKDROP_TYPE nBackdrop = DWMSBT_TRANSIENTWINDOW;
+    const BOOL bUseAlpha = TRUE;
+    if (FAILED(pSetAttribute(pData->hWnd, DWMWA_SYSTEMBACKDROP_TYPE, &nBackdrop,
+                             sizeof(nBackdrop))))
+        return false;
+    if (SUCCEEDED(pSetAttribute(pData->hWnd, DWMWA_REDIRECTIONBITMAP_ALPHA, &bUseAlpha,
+                                sizeof(bUseAlpha)))
+        && SetPropW(pData->hWnd, gWriterAcrylicProperty, reinterpret_cast<HANDLE>(1)))
+    {
+        // Match the native caption to the light tint of the Writer workspace.
+        const COLORREF nCaption = RGB(224, 230, 227);
+        pSetAttribute(pData->hWnd, DWMWA_CAPTION_COLOR, &nCaption, sizeof(nCaption));
+        return true;
+    }
+
+    resetDesktopAcrylic(pData->hWnd, pSetAttribute);
+    return false;
+}
+}
+#endif
+
+bool vcl::writer::hasDesktopAcrylic(const Window& rWindow)
+{
+#ifdef _WIN32
+    const SystemEnvData* pData = rWindow.GetSystemData();
+    return pData && pData->hWnd && GetPropW(pData->hWnd, gWriterAcrylicProperty)
+           && !rWindow.GetSettings().GetStyleSettings().GetHighContrastMode();
+#else
+    (void)rWindow;
+    return false;
+#endif
+}
 
 /**
  * split from the main class since it needs different ref-counting mana
@@ -115,6 +202,10 @@ NotebookBar::~NotebookBar()
 
 void NotebookBar::dispose()
 {
+#ifdef _WIN32
+    if (m_sModule == "com.sun.star.text.TextDocument")
+        disableDesktopAcrylic(*this);
+#endif
     m_pContextContainers.clear();
     if (m_pSystemWindow && m_pSystemWindow->ImplIsInTaskPaneList(this))
         m_pSystemWindow->GetTaskPaneList()->RemoveWindow(this);
@@ -310,6 +401,15 @@ void NotebookBar::UpdateBackground()
     else if (m_sModule == "com.sun.star.drawing.DrawingDocument")
         aColor.Merge(Color(0xe5, 0xb4, 0x43), cTrans); // #e5b443
 
+#ifdef _WIN32
+    if (m_sModule == "com.sun.star.text.TextDocument")
+    {
+        if (enableDesktopAcrylic(*this))
+            aColor = vcl::writer::BackdropClear;
+        else
+            disableDesktopAcrylic(*this);
+    }
+#endif
     SetBackground(Wallpaper(aColor));
     UpdateDefaultSettings();
     GetOutDev()->SetSettings( DefaultSettings );

@@ -42,6 +42,7 @@
 #include <vcl/svapp.hxx>
 #include <vcl/settings.hxx>
 #include <vcl/themecolors.hxx>
+#include <writerinteraction.hxx>
 #include <vcl/skia/SkiaHelper.hxx>
 #include <salinst.hxx>
 #include <toolbarvalue.hxx>
@@ -678,6 +679,49 @@ static bool ImplDrawNativeControl( HDC hDC, HTHEME hTheme, RECT rc,
             nType = ControlType::Editbox;
 
     bool bCanUseThemeColors = ThemeColors::VclPluginCanUseThemeColors();
+    const auto& rStyle = Application::GetSettings().GetStyleSettings();
+    const bool bNeutral = vcl::writer::usesNeutralInteraction(rStyle);
+    if (bNeutral && (nState & ControlState::ENABLED))
+    {
+        const bool bHovered = bool(nState & ControlState::ROLLOVER);
+        const bool bPressed = bool(nState & ControlState::PRESSED);
+        const bool bSelected = bool(nState & ControlState::SELECTED);
+        const bool bToolbar = nType == ControlType::Toolbar && nPart == ControlPart::Button;
+        const bool bChecked = bToolbar && aValue.getTristateVal() == ButtonValue::On;
+        const bool bPush = nType == ControlType::Pushbutton && nPart == ControlPart::Entire;
+        const bool bMenu = nType == ControlType::MenuPopup && nPart == ControlPart::MenuItem;
+        const bool bTab = nType == ControlType::TabItem && nPart == ControlPart::Entire;
+        const bool bDropdown = nType == ControlType::Combobox && nPart == ControlPart::ButtonDown;
+        if (((bToolbar || bPush || bDropdown) && (bHovered || bPressed || bChecked))
+            || (bMenu && bSelected) || (bTab && (bHovered || bSelected)))
+        {
+            const auto aPalette = vcl::writer::interactionPalette(rStyle);
+            const Color& rFill = bPressed ? aPalette.pressed
+                                : (bChecked || (bTab && bSelected)) ? aPalette.selection
+                                                                   : aPalette.hover;
+            ScopedHBRUSH aBrush(CreateSolidBrush(RGB(rFill.GetRed(), rFill.GetGreen(), rFill.GetBlue())));
+            FillRect(hDC, &rc, aBrush.get());
+
+            if (bPush && (nState & (ControlState::FOCUSED | ControlState::DEFAULT)))
+            {
+                const Color& rOutline = aPalette.indicator;
+                ScopedHBRUSH aBorder(CreateSolidBrush(RGB(rOutline.GetRed(), rOutline.GetGreen(), rOutline.GetBlue())));
+                FrameRect(hDC, &rc, aBorder.get());
+            }
+            else if (bDropdown)
+            {
+                const Color& rText = rStyle.GetWindowTextColor();
+                ScopedSelectedHPEN aPen(hDC, CreatePen(PS_SOLID, 1, RGB(rText.GetRed(), rText.GetGreen(), rText.GetBlue())));
+                const LONG nX = (rc.left + rc.right) / 2;
+                const LONG nY = (rc.top + rc.bottom) / 2;
+                const LONG nRadius = std::max<LONG>(2, (rc.bottom - rc.top) / 8);
+                const POINT aChevron[] = { { nX - nRadius, nY - 1 }, { nX, nY + nRadius - 1 },
+                                           { nX + nRadius, nY - 1 } };
+                Polyline(hDC, aChevron, SAL_N_ELEMENTS(aChevron));
+            }
+            return true;
+        }
+    }
     int iPart(0), iState(0);
     if( nType == ControlType::Scrollbar )
     {

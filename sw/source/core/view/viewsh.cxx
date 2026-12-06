@@ -18,6 +18,7 @@
  */
 
 #include <vcl/themecolors.hxx>
+#include <vcl/writerbackdrop.hxx>
 #include <officecfg/Office/Common.hxx>
 #include <config_wasm_strip.h>
 
@@ -1818,6 +1819,11 @@ void SwViewShell::PaintDesktop_(const SwRegionRects &rRegion)
     // OD 2004-04-23 #116347#
     auto popIt = GetOut()->ScopedPush(vcl::PushFlags::FILLCOLOR | vcl::PushFlags::LINECOLOR);
     GetOut()->SetLineColor();
+    const auto* pWindowDevice = GetWin() ? GetWin()->GetOutDev() : nullptr;
+    const bool bAcrylic = pWindowDevice && !IsPreview() && !GetOut()->GetConnectMetaFile()
+                          && (GetOut() == pWindowDevice
+                              || (mpTargetPaintWindow && mpPrePostOutDev == pWindowDevice))
+                          && vcl::writer::hasDesktopAcrylic(*GetWin());
 
     for ( auto &rRgn : rRegion )
     {
@@ -1854,7 +1860,8 @@ void SwViewShell::PaintDesktop_(const SwRegionRects &rRegion)
 
         // #i75172# needed to move line/Fill color setters into loop since DLPrePaint2
         // may exchange GetOut(), that's it's purpose. This happens e.g. at print preview.
-        GetOut()->SetFillColor( GetViewOptions()->GetAppBackgroundColor());
+        GetOut()->SetFillColor(bAcrylic ? vcl::writer::BackdropClear
+                                       : GetViewOptions()->GetAppBackgroundColor());
         GetOut()->SetLineColor();
         GetOut()->DrawRect(aRectangle);
 

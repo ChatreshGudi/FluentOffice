@@ -45,6 +45,7 @@
 #include <wview.hxx>
 #include <globdoc.hxx>
 #include <svl/stritem.hxx>
+#include <svl/intitem.hxx>
 #include <unotools/moduleoptions.hxx>
 #include <comphelper/lok.hxx>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -76,6 +77,9 @@ void SwView::GetState(SfxItemSet &rSet)
     {
         switch(nWhich)
         {
+            case FN_PREVIEW_ZOOM:
+                rSet.Put(SfxUInt16Item(FN_PREVIEW_ZOOM, m_pWrtShell->GetViewOptions()->GetZoom()));
+                break;
             case SID_ZOOM_IN:
             case SID_ZOOM_OUT:
             {

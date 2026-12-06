@@ -14,7 +14,7 @@
 #include <com/sun/star/awt/XPopupMenu.hpp>
 #include <com/sun/star/frame/XPopupMenuController.hpp>
 
-class ManagedMenuButton final : public MenuButton
+class ManagedMenuButton : public MenuButton
 {
 public:
     ManagedMenuButton(vcl::Window* pParent, WinBits nStyle);

@@ -152,6 +152,7 @@
 #include <viewimp.hxx>
 #include <pagefrm.hxx>
 
+#include <algorithm>
 #include <memory>
 #include <string_view>
 #include <svl/slstitm.hxx>
@@ -679,6 +680,14 @@ void SwView::Execute(SfxRequest &rReq)
             SetZoom(SvxZoomType::PERCENT, nFact);
         }
         break;
+        case FN_PREVIEW_ZOOM:
+            if (const auto* pZoom = pArgs ? pArgs->GetItemIfSet(FN_PREVIEW_ZOOM) : nullptr)
+            {
+                const auto nZoom = std::clamp<sal_uInt16>(pZoom->GetValue(), MINZOOM, MAXZOOM);
+                SetZoom(SvxZoomType::PERCENT, static_cast<short>(nZoom));
+                rReq.Done();
+            }
+            break;
         case FN_TO_PREV_PAGE:
         case FN_TO_NEXT_PAGE:
         {
